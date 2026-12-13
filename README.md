@@ -27,10 +27,11 @@ Cada parada s'obre quan s'acaba l'anterior. Cada fase té **7 exercicis de terme
 - **Nota (1–10)** = 1 + 9 × (0,70 · fases + 0,30 · consulta). Exercici: 1 a la primera, 0,5 a la segona, 0 amb solució; cada pista −0,25. Consulta: 75 % explicació + 25 % recepta.
 - **Rúbrica** AE/AN/AS/NA: C1 Sufixos · C2 Prefixos · C3 Arrels · C4 Explicar el terme al pacient · C5 Lectura de la recepta.
 - **Informe A4** amb els logotips del centre: nota, rúbrica, estadístiques per fase, bloc, aparell i pacient, respostes escrites, termes per repassar, recomanacions d'estudi personalitzades i quadres de signatura.
+- **Descarrega el PDF**: genera i baixa directament `Desxifra_Informe_<nom>.pdf` (A4, 3 pàgines, peu amb número de pàgina), igual des d'ordinador que des de mòbil. Llibreria local `vendor/html2pdf.bundle.min.js` (html2pdf.js 0.10.3, MIT). Alternativa: **Imprimeix** → «Desa com a PDF».
 
 ## Desar i continuar
 
-La partida es desa sola al navegador (una clau per correu) i amb el botó **Desa la partida**. Recarregar no fa sortir (la sessió dura mentre la pestanya és oberta). **Descarrega-la** baixa un fitxer `.desxifra.json` signat per continuar en un altre dispositiu («Carrega una partida» a l'entrada). El botó enrere del navegador navega per les pantalles.
+La partida es desa sola al navegador (una clau per correu) i amb el botó **Desa la partida**. Recarregar no fa sortir (la sessió dura mentre la pestanya és oberta). **Descarrega-la** baixa un fitxer `.desxifra.json` signat per continuar en un altre dispositiu. **Carrega una partida** és a l'entrada, a la ruta (inici), a la barra inferior i al menú de la capçalera. El botó enrere del navegador navega per les pantalles.
 
 ## Accessibilitat i NESE
 
@@ -50,6 +51,7 @@ Lletra gran o molt gran, contrast alt, més espai, **lletra per a dislèxia** (A
 python3 -m http.server 8777               # http://localhost:8777
 node tests/check.mjs                      # 15 exercicis × 3 fases, paritat ca/es, imatges, criteris de la consulta, nota
 python3 tests/e2e.py http://localhost:8777/ shots            # partida completa + informe PDF
+python3 tests/pdf_load.py http://localhost:8777/ partida.json out   # carregar partida (ruta, barra, menú) + descàrrega del PDF
 MOBILE=1 LANG_APP=es python3 tests/e2e.py http://localhost:8777/ shots-m
 ```
 

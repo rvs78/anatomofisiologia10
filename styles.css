@@ -483,3 +483,19 @@ html, body { overflow-x: clip; }
   main { padding-bottom: 120px; }
   .screen { gap: 16px; }
 }
+
+/* càrrega de partida a la ruta i missatge del PDF */
+.gamefile { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 10px 14px; border-radius: var(--r-m); background: var(--paper); box-shadow: var(--shadow); }
+.gamefile > span { display: inline-flex; gap: 8px; align-items: center; margin-right: auto; color: var(--ink-2); font-size: .95rem; }
+.fbline { display: flex; gap: 6px; align-items: flex-start; } .fbline.ok { color: var(--ok); } .fbline.ko { color: var(--ko); }
+/* captura del PDF: full net, amplada fixa */
+html.pdfmode .report { box-shadow: none; border-radius: 0; max-width: none; width: auto; margin: 0; padding: 0; font-size: 12.5px; }
+html.pdfmode .report .rtitle h1 { font-size: 22px; } html.pdfmode .report .gradebox b { font-size: 34px; }
+html.pdfmode .report .ic { display: none; }
+/* PDF: mateixa maquetació A4 des de qualsevol dispositiu (el contenidor de captura fa 190 mm) */
+html.pdfmode .report .comp { grid-template-columns: repeat(4, 1fr); }
+html.pdfmode .report .two, html.pdfmode .report .sign, html.pdfmode .report .missed { grid-template-columns: 1fr 1fr; }
+html.pdfmode .report .hbar { grid-template-columns: minmax(150px, 1.3fr) 1fr 48px; }
+html.pdfmode body { zoom: 1 !important; letter-spacing: normal; word-spacing: normal; }
+
+@media (max-width: 820px) { .tools.open > .tbtn.icon { width: auto; gap: 10px; } .tools.open > .tbtn.icon::after { content: attr(aria-label); font-size: .9rem; font-weight: 500; } }

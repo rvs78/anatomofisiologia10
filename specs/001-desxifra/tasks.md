@@ -13,5 +13,8 @@
 - [x] T11 Accessibilitat i NESE (+ lletra per a dislèxia)
 - [x] T12 Càpsula Remotion «Fonaments» (ca/es)
 - [x] T13 `tests/check.mjs` i `tests/e2e.py` (escriptori ca, mòbil es)
+- [x] T16 Descàrrega directa del PDF (html2pdf.js local) amb maquetació A4 fixa des de qualsevol dispositiu i peu numerat
+- [x] T17 «Carrega una partida» també dins l'app: ruta, barra inferior i menú
+- [x] T18 Corregit: el botó de pantalla completa de l'entrada es lligava a `<html>` (atribut `data-fs` de l'accessibilitat)
 - [ ] T14 Revisió del contingut sanitari i de les imatges pel professor
 - [ ] T15 (opcional) Veu dels pacients amb TTS, com a «Farmàcia de guàrdia»

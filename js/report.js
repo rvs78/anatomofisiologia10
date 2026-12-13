@@ -3,7 +3,7 @@
 import { L, LANG, tx, locale } from './i18n.js';
 import * as St from './state.js';
 import * as A11y from './a11y.js';
-import { $, $$, esc, ic, pct, fmt1, dissect, word, modal } from './ui.js';
+import { $, $$, esc, ic, pct, fmt1, dissect, word, modal, toast } from './ui.js';
 import { PHASES, SYSTEMS } from '../data/content.js';
 import { CASES, MEDS } from '../data/cases.js';
 import { grade, rubric, phaseStats, systemStats, consultStats, explainScore, medScore, qualif, formatTime, LEVELS, WEIGHTS, stars } from './grading.js';
@@ -46,8 +46,9 @@ export function render(app, api) {
   app.innerHTML = `
   <div class="reporttools no-print">
     <button class="btn ghost" data-home>${ic('map')} ${L('Torna a la ruta', 'Vuelve a la ruta')}</button>
-    <button class="btn big" data-print>${ic('pdf')} ${L('Desa en PDF', 'Guardar en PDF')}</button>
-    <p class="small muted">${L('A la finestra d’impressió, tria <b>Desa com a PDF</b> (destinació) i puja el fitxer a la tasca de Google Classroom.', 'En la ventana de impresión, elige <b>Guardar como PDF</b> (destino) y sube el archivo a la tarea de Google Classroom.')}</p>
+    <button class="btn big" data-pdf>${ic('download')} ${L('Descarrega el PDF', 'Descarga el PDF')}</button>
+    <button class="btn ghost" data-print>${ic('pdf')} ${L('Imprimeix', 'Imprime')}</button>
+    <p class="small muted" data-pdfmsg>${L('El PDF es desa a la carpeta de <b>Baixades</b>. Puja’l a la tasca de Google Classroom.', 'El PDF se guarda en la carpeta de <b>Descargas</b>. Súbelo a la tarea de Google Classroom.')}</p>
   </div>
   <article class="report sheet" id="report">
     <header class="rlogos"><img src="./assets/img/logo/ceb.png" alt="Consorci d’Educació de Barcelona"><img src="./assets/img/logo/isvh.png" alt="Institut d’FP Sanitària Vall d’Hebron"></header>
@@ -92,10 +93,59 @@ export function render(app, api) {
     <footer class="rfoot">Desxifra · ${COURSE.school} (${AUTHOR.school}) · ${AUTHOR.name} · ${AUTHOR.email}</footer>
   </article>`;
   $('[data-home]', app).onclick = () => api.go({ screen: 'home' });
+  const base = `${L('Desxifra_Informe', 'Descifra_Informe')}_${S.name.replace(/[^\p{L}\p{N}]+/gu, '_')}`;
   $('[data-print]', app).onclick = () => {
-    const prev = document.title;
-    document.title = `${L('Desxifra_Informe', 'Descifra_Informe')}_${S.name.replace(/[^\p{L}\p{N}]+/gu, '_')}`;
+    const prev = document.title; document.title = base;
     window.print();
     setTimeout(() => { document.title = prev; }, 1000);
   };
+  $('[data-pdf]', app).onclick = async e => {
+    const btn = e.currentTarget, label = btn.innerHTML, msg = $('[data-pdfmsg]', app);
+    btn.disabled = true; btn.innerHTML = `${ic('download')} ${L('Generant el PDF…', 'Generando el PDF…')}`;
+    try {
+      const name = await downloadPdf($('#report', app), base, S.name);
+      msg.innerHTML = `${ic('check')} <span>${L(`Descarregat: <b>${esc(name)}</b> (carpeta <b>Baixades</b>). Ara puja’l a la tasca de Google Classroom.`, `Descargado: <b>${esc(name)}</b> (carpeta <b>Descargas</b>). Ahora súbelo a la tarea de Google Classroom.`)}</span>`;
+      msg.className = 'small fbline ok';
+      toast(`${ic('check')} ${L('PDF descarregat.', 'PDF descargado.')}`, 'ok');
+    } catch (err) {
+      console.warn(err);
+      msg.innerHTML = `${ic('alert')} <span>${L('No s’ha pogut generar el PDF en aquest navegador. Fes servir <b>Imprimeix</b> i tria «Desa com a PDF».', 'No se ha podido generar el PDF en este navegador. Usa <b>Imprime</b> y elige «Guardar como PDF».')}</span>`;
+      msg.className = 'small fbline ko';
+    } finally { btn.disabled = false; btn.innerHTML = label; }
+  };
+}
+
+/* ---------------------------------------------------------------- PDF directe (html2pdf.js, local a vendor/) */
+let libP = null;
+function loadPdfLib() {
+  if (window.html2pdf) return Promise.resolve(window.html2pdf);
+  return (libP ||= new Promise((res, rej) => {
+    const sc = document.createElement('script'); sc.src = './vendor/html2pdf.bundle.min.js';
+    sc.onload = () => window.html2pdf ? res(window.html2pdf) : rej(new Error('html2pdf'));
+    sc.onerror = () => { libP = null; rej(new Error('html2pdf no carregat')); };
+    document.head.append(sc);
+  }));
+}
+/** Genera l'informe en A4 (marges de 10 mm, peu amb número de pàgina) i el descarrega. Retorna el nom del fitxer. */
+export async function downloadPdf(el, base, who) {
+  const h2p = await loadPdfLib();
+  await document.fonts?.ready;
+  const filename = `${base}.pdf`;
+  document.documentElement.classList.add('pdfmode');
+  try {
+    await h2p().set({
+      margin: [10, 10, 14, 10], filename,
+      image: { type: 'jpeg', quality: 0.95 },
+      html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0 },
+      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait', compress: true },
+      pagebreak: { mode: ['css', 'legacy'], avoid: ['.rhead', '.rtitle', '.comp', '.rub tr', '.stat tr', '.hbar', '.missed li', '.recs li', '.sign', '.rsec h2'] },
+    }).from(el).toPdf().get('pdf').then(pdf => {
+      const n = pdf.internal.getNumberOfPages();
+      for (let i = 1; i <= n; i++) {
+        pdf.setPage(i); pdf.setFontSize(8); pdf.setTextColor(110);
+        pdf.text(`Desxifra · ${who} · ${i}/${n}`, 105, 290, { align: 'center' });
+      }
+    }).save();
+  } finally { document.documentElement.classList.remove('pdfmode'); }
+  return filename;
 }

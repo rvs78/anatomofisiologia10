@@ -78,6 +78,7 @@ function header() {
     <button class="tbtn" data-t="help">${ic('help')}<span>${L('Instruccions', 'Instrucciones')}</span></button>
     <button class="tbtn" data-t="gloss" ${glossOK ? '' : 'disabled title="' + L('Durant els exercicis el glossari es tanca: respon de memòria.', 'Durante los ejercicios el glosario se cierra: responde de memoria.') + '"'}>${ic('book')}<span>${L('Glossari', 'Glosario')}</span></button>
     <button class="tbtn" data-t="report">${ic('pdf')}<span>${L('Informe', 'Informe')}</span></button>
+    <button class="tbtn" data-t="load" title="${L('Carrega una partida desada en un fitxer', 'Carga una partida guardada en un archivo')}">${ic('upload')}<span>${L('Carrega partida', 'Cargar partida')}</span></button>
     <button class="tbtn icon langb" data-t="lang" title="${L('Cambiar a español', 'Canviar a català')}" aria-label="${L('Cambiar a español', 'Canviar a català')}"><b>${L('ES', 'CA')}</b></button>
     ${fsBtn()}
     <button class="tbtn icon" data-t="a11y" title="${L('Accessibilitat', 'Accesibilidad')}" aria-label="${L('Accessibilitat', 'Accesibilidad')}">${ic('a11y')}</button>
@@ -91,8 +92,8 @@ const fsBtn = () => fsOK() ? `<button class="tbtn icon" data-t="fs" aria-pressed
 export function toggleFullscreen() {
   const d = document, el = d.documentElement;
   try {
-    if (fsOn()) (d.exitFullscreen || d.webkitExitFullscreen).call(d);
-    else (el.requestFullscreen || el.webkitRequestFullscreen).call(el, { navigationUI: 'hide' });
+    const r = fsOn() ? (d.exitFullscreen || d.webkitExitFullscreen).call(d) : (el.requestFullscreen || el.webkitRequestFullscreen).call(el, { navigationUI: 'hide' });
+    r?.catch?.(() => toast(L('Aquest navegador no permet la pantalla completa.', 'Este navegador no permite la pantalla completa.'), 'info'));
   } catch { toast(L('Aquest navegador no permet la pantalla completa.', 'Este navegador no permite la pantalla completa.'), 'info'); }
 }
 document.addEventListener('fullscreenchange', () => header());
@@ -104,7 +105,7 @@ function bindTools() {
     ({
       menu: () => { const o = tools.classList.toggle('open'); b.setAttribute('aria-expanded', o); },
       home: () => go({ screen: 'home' }), help: () => instructions(true), gloss: glossary, report: () => go({ screen: 'report' }),
-      lang: () => setLang(LANG === 'es' ? 'ca' : 'es'), fs: toggleFullscreen, a11y: a11yModal,
+      lang: () => setLang(LANG === 'es' ? 'ca' : 'es'), fs: toggleFullscreen, a11y: a11yModal, load: loadInside,
       sound: () => { fx.sound.toggle(); header(); },
       exit: () => { if (confirm(L('Vols sortir? La partida queda desada en aquest navegador.', '¿Quieres salir? La partida queda guardada en este navegador.'))) { St.logout(); try { sessionStorage.removeItem('desxifra-session'); } catch { /* */ } history.replaceState(null, ''); render(); } },
     })[b.dataset.t]?.();
@@ -126,6 +127,7 @@ function saveBar() {
   bar.hidden = false; document.body.classList.add('has-savebar');
   bar.innerHTML = `<button class="btn small" data-save>${ic('check')} ${L('Desa la partida', 'Guarda la partida')}</button>
     <button class="btn ghost small" data-export title="${L('Per continuar en un altre ordinador o mòbil', 'Para continuar en otro ordenador o móvil')}">${ic('download')} ${L('Descarrega-la', 'Descárgala')}</button>
+    <button class="btn ghost small" data-load title="${L('Carrega una partida desada en un fitxer', 'Carga una partida guardada en un archivo')}">${ic('upload')} ${L('Carrega’n una', 'Carga una')}</button>
     <p class="small"><b>${L('Desada a les', 'Guardada a las')} ${hhmm(S.savedAt || Date.now())}</b><span class="savehint"> · ${L('En aquest navegador, torna a entrar amb el mateix correu. En un altre dispositiu, descarrega la partida i carrega-la a l’entrada.', 'En este navegador, vuelve a entrar con el mismo correo. En otro dispositivo, descarga la partida y cárgala en la entrada.')}</span></p>`;
   $('[data-save]', bar).onclick = () => {
     const ok = St.save() && St.stored(); saveBar();
@@ -133,6 +135,21 @@ function saveBar() {
     fx.sound.play(ok ? 'bonus' : 'miss');
   };
   $('[data-export]', bar).onclick = exportGame;
+  $('[data-load]', bar).onclick = loadInside;
+}
+/** Carregar una partida sense sortir: es llegeix el fitxer, es canvia a aquella partida i es torna a la ruta. */
+function loadInside() {
+  const cur = St.get();
+  if (cur) St.save();
+  importGame(r => {
+    if (cur && r.email !== cur.email && !confirm(L(`El fitxer és la partida de ${r.email}. Vols continuar amb aquesta partida? (La de ${cur.email} queda desada en aquest navegador.)`, `El archivo es la partida de ${r.email}. ¿Quieres continuar con esta partida? (La de ${cur.email} queda guardada en este navegador.)`))) return;
+    St.start(r.email, r.name);
+    dispatchEvent(new CustomEvent('desxifra:login', { detail: r.email }));
+    St.get().view = { screen: 'home' }; St.save();
+    history.replaceState({ v: St.get().view }, '');
+    render(true); window.scrollTo(0, 0);
+    toast(`${ic('check')} ${L(`Partida carregada: ${esc(St.get().name)} · ${St.get().game.points} punts. Continua on ho vas deixar.`, `Partida cargada: ${esc(St.get().name)} · ${St.get().game.points} puntos. Continúa donde lo dejaste.`)}`, 'ok', 5000);
+  }, { inside: true });
 }
 function exportGame() {
   const f = St.exportFile(); if (!f) return;
@@ -142,7 +159,7 @@ function exportGame() {
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   toast(`${ic('check')} ${L(`Partida descarregada (${name}). A l'altre dispositiu, prem «Carrega una partida» a l'entrada.`, `Partida descargada (${name}). En el otro dispositivo, pulsa «Cargar una partida» en la entrada.`)}`, 'ok', 6000);
 }
-function importGame(onDone) {
+function importGame(onDone, { inside = false } = {}) {
   const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json';
   inp.onchange = async () => {
     const file = inp.files?.[0]; if (!file) return;
@@ -150,7 +167,7 @@ function importGame(onDone) {
     let r = St.readFile(obj);
     if (!r.ok && r.why === 'newer' && confirm(L(`En aquest navegador ja hi ha una partida més recent de ${r.email}. La vols substituir per la del fitxer?`, `En este navegador ya hay una partida más reciente de ${r.email}. ¿Quieres sustituirla por la del archivo?`))) r = St.readFile(obj, { force: true });
     if (!r.ok) { if (r.why !== 'newer') toast(r.why === 'sig' ? L("El fitxer s'ha modificat i no es pot carregar.", 'El archivo se ha modificado y no se puede cargar.') : L('Aquest fitxer no és una partida de Desxifra.', 'Este archivo no es una partida de Descifra.'), 'ko', 4000); return; }
-    toast(`${ic('check')} ${L(`Partida de ${r.email} carregada. Escriu la contrasenya i entra.`, `Partida de ${r.email} cargada. Escribe la contraseña y entra.`)}`, 'ok', 4500);
+    if (!inside) toast(`${ic('check')} ${L(`Partida de ${r.email} carregada. Escriu la contrasenya i entra.`, `Partida de ${r.email} cargada. Escribe la contraseña y entra.`)}`, 'ok', 4500);
     onDone?.(r);
   };
   inp.click();
@@ -183,7 +200,7 @@ function login() {
       <button class="btn big" type="submit">${ic('play')} ${L('Comença', 'Empieza')}</button>
       <div class="row between tight"><button type="button" class="linkbtn" data-import>${ic('upload')} ${L('Carrega una partida', 'Cargar una partida')}</button>
         <button type="button" class="linkbtn" data-a11y>${ic('a11y')} ${L('Accessibilitat', 'Accesibilidad')}</button>
-        ${fsOK() ? `<button type="button" class="linkbtn" data-fs>${ic('expand')} ${L('Pantalla completa', 'Pantalla completa')}</button>` : ''}</div>
+        ${fsOK() ? `<button type="button" class="linkbtn" data-fsbtn>${ic('expand')} ${L('Pantalla completa', 'Pantalla completa')}</button>` : ''}</div>
       <p class="muted small">${L('La partida es desa sola en aquest navegador. Per continuar en un altre dispositiu, descarrega-la i carrega-la aquí.', 'La partida se guarda sola en este navegador. Para continuar en otro dispositivo, descárgala y cárgala aquí.')}</p>
       ${authorLine()}
     </form>
@@ -202,7 +219,7 @@ function login() {
   });
   try { const keep = JSON.parse(sessionStorage.getItem('dx-login') || 'null'); if (keep) { $('[name=name]').value = keep.name || ''; if (keep.email) $('[name=email]').value = keep.email; sessionStorage.removeItem('dx-login'); resume(); } } catch { /* */ }
   $('[data-a11y]').onclick = a11yModal;
-  $('[data-fs]')?.addEventListener('click', toggleFullscreen);
+  $('#login [data-fsbtn]')?.addEventListener('click', toggleFullscreen);
   $('[data-import]').onclick = () => importGame(r => { $('[name=email]').value = r.email; if (r.name) $('[name=name]').value = r.name; resume(); $('[name=password]').focus(); });
   $('#login').onsubmit = e => {
     e.preventDefault();
@@ -229,6 +246,9 @@ function home() {
       <h1>${allDone ? L('Ruta completada. Desa l’informe en PDF.', 'Ruta completada. Guarda el informe en PDF.') : L('La teva ruta de repàs', 'Tu ruta de repaso')}</h1>
       <p>${L('Cada parada s’obre quan acabes l’anterior. La partida es desa sola.', 'Cada parada se abre cuando terminas la anterior. La partida se guarda sola.')}</p></div>
       <div class="hellostats"><div><b>${fmt1(g.final)}</b><span>${L('nota provisional', 'nota provisional')}</span></div><div><b>${S.game.points}</b><span>${L('punts', 'puntos')}</span></div></div></div>
+    <div class="gamefile"><span>${ic('upload')} ${L('Vens d’un altre ordinador o mòbil?', '¿Vienes de otro ordenador o móvil?')}</span>
+      <button class="btn ghost small" data-loadgame>${ic('upload')} ${L('Carrega una partida', 'Carga una partida')}</button>
+      <button class="btn ghost small" data-savegame>${ic('download')} ${L('Descarrega la partida', 'Descarga la partida')}</button></div>
     <ol class="route">${list.map(s => {
       const state = s.done ? 'done' : s.open ? 'open' : 'locked';
       const prog = s.stats ? `<div class="sprog"><i style="--w:${Math.round(s.stats.done / s.stats.total * 100)}%"></i><span>${s.stats.done}/${s.stats.total} ${L('exercicis', 'ejercicios')}</span>${s.done ? Phase.starRow(stars(s.stats.acc)) : ''}</div>`
@@ -242,6 +262,8 @@ function home() {
       <li class="stopcard report ${allDone ? 'next' : ''}" style="--pc:var(--suf)"><span class="stopn">${ic('pdf')}</span><div class="stopbody"><h2>${L('Informe i lliurament', 'Informe y entrega')}</h2><p>${L('Nota, estadístiques, termes per repassar i recomanacions. Desa’l en PDF i lliura’l a Classroom.', 'Nota, estadísticas, términos para repasar y recomendaciones. Guárdalo en PDF y entrégalo en Classroom.')}</p></div>
         <button class="btn ${allDone ? 'big' : 'ghost'}" data-s="report">${ic('pdf')} ${L('Obre l’informe', 'Abre el informe')}</button></li></ol>
   </section>`;
+  $('[data-loadgame]', app).onclick = loadInside;
+  $('[data-savegame]', app).onclick = exportGame;
   $$('[data-s]', app).forEach(b => b.onclick = () => {
     if (b.dataset.s === 'report') return go({ screen: 'report' });
     const s = list.find(x => x.id === b.dataset.s); if (!s?.open) return;
