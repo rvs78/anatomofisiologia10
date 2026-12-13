@@ -1,0 +1,5 @@
+node_modules/
+shots*/
+*.log
+video/remotion/out/
+video/remotion/node_modules/
